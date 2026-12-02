@@ -1,52 +1,299 @@
 <!DOCTYPE HTML>
 <html lang=en>
-<title>a simple TOTP generator</title>
+<head>
 <meta charset=utf-8>
 <meta name=viewport content=width=device-width,initial-scale=1>
+<title>a simple TOTP generator</title>
 <style>
-#ERROR { font-weight: bold; color: red; display: block; height: 1em }
-#KEY:invalid { background-color: red; color: pink }
-#CODE { font: 250% monospace; letter-spacing: .15em; user-select: all }
-#CODE::after { all: initial; content: ' ' attr(title); color: red; pointer-events: none }
-#CODE[title^="copied!"]::after { color: green }
-#CODE:empty::before { content: 'XXXXXX'; color: lightgray }
+:root {
+  color-scheme: light dark;
+  --bg: #f5f7fa;
+  --fg: #1a1a1a;
+  --muted: #555;
+  --card-bg: #fff;
+  --card-border: #d0d7de;
+  --input-bg: #fff;
+  --input-border: #b8c0cc;
+  --input-fg: #1a1a1a;
+  --button-bg: #2563eb;
+  --button-fg: #fff;
+  --button-hover: #1d4ed8;
+  --button-secondary-bg: #e8ecf1;
+  --button-secondary-fg: #1a1a1a;
+  --button-secondary-hover: #dce3ec;
+  --code-bg: #f0f4f8;
+  --link: #2563eb;
+  --error: #c62828;
+  --success: #1b7f3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111827;
+    --fg: #e5e7eb;
+    --muted: #9ca3af;
+    --card-bg: #1f2937;
+    --card-border: #374151;
+    --input-bg: #111827;
+    --input-border: #4b5563;
+    --input-fg: #e5e7eb;
+    --button-bg: #3b82f6;
+    --button-fg: #fff;
+    --button-hover: #60a5fa;
+    --button-secondary-bg: #374151;
+    --button-secondary-fg: #e5e7eb;
+    --button-secondary-hover: #4b5563;
+    --code-bg: #111827;
+    --link: #60a5fa;
+    --error: #f87171;
+    --success: #4ade80;
+  }
+}
 
-input, button { font: inherit }
-#USER, #KEY { box-sizing: border-box; width: 100%; max-width: 25em }
-button { max-width: max-content }
-#ADD { display: none }
+*, *::before, *::after { box-sizing: border-box; }
 
-.popup *, .popup ~ * { display: none }
-.popup #USER { all: revert; display: block; margin: .5em 0 }
-.popup #CODE { all: revert; user-select: all }
-.popup #CODE::after { font-size: 80% }
-.popup #ADD { display: inline; float: right }
+body {
+  margin: 0;
+  padding: 24px 16px;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.container {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 1.5rem;
+  font-size: 1.75rem;
+  text-align: center;
+}
+
+label { font-weight: 600; }
+
+input[type="text"],
+input[type="password"],
+input:not([type]) {
+  font: inherit;
+  color: var(--input-fg);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+}
+
+input:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--button-bg);
+  outline-offset: 2px;
+}
+
+#USER, #KEY {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+#KEY:invalid { background-color: color-mix(in srgb, var(--error) 15%, var(--input-bg)); border-color: var(--error); }
+
+#ERROR { font-weight: 600; color: var(--error); display: block; min-height: 1.5em; margin-top: 0.25rem; font-size: 0.9rem; }
+
+.field { margin-bottom: 1rem; }
+
+.show-toggle {
+  font-weight: normal;
+  margin-left: 0.75rem;
+  color: var(--muted);
+}
+.show-toggle input { vertical-align: middle; }
+
+.totp-box {
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin: 1.5rem 0;
+  text-align: center;
+}
+
+#CODE {
+  display: block;
+  font: 250%/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .15em;
+  user-select: all;
+  min-height: 1.2em;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  background: var(--code-bg);
+  border-radius: 6px;
+  word-break: break-all;
+}
+#CODE::after { all: initial; font: inherit; font-size: 0.45em; letter-spacing: normal; content: ' ' attr(title); color: var(--error); pointer-events: none; }
+#CODE[title^="copied!"]::after { color: var(--success); }
+#CODE:empty::before { content: 'XXXXXX'; color: var(--muted); opacity: 0.5; }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  padding: 0.65rem 1rem;
+}
+
+#GENERATE {
+  width: 100%;
+  background: var(--button-bg);
+  color: var(--button-fg);
+  font-weight: 600;
+}
+#GENERATE:hover { background: var(--button-hover); }
+
+.save-row { margin: 1rem 0; }
+.save-row button {
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-fg);
+}
+.save-row button:hover { background: var(--button-secondary-hover); }
+
+#ADD { display: none; }
+
+.input-wrap { position: relative; }
+
+button.help-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25em;
+  height: 1.25em;
+  margin-left: 0.25rem;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+button.help-toggle:hover,
+button.help-toggle[aria-expanded="true"] {
+  color: var(--button-bg);
+  border-color: var(--button-bg);
+}
+
+.tooltip {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 10;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--card-bg);
+  color: var(--fg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.input-wrap:hover .tooltip,
+.input-wrap:focus-within .tooltip,
+.input-wrap.tip-open .tooltip { display: block; }
+.tooltip code { font-size: 0.9em; background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 3px; }
+
+.info {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--card-border);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.info p { margin: 0 0 0.75rem; }
+.info code { font-size: 0.9em; background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 3px; }
+.info a { color: var(--link); }
+
+/* Popup mode (used by bookmarklet / hash) */
+body:has(#FORM.popup) { padding: 0; background: transparent; }
+body:has(#FORM.popup) .container { max-width: none; margin: 0; }
+body:has(#FORM.popup) h1,
+body:has(#FORM.popup) .info,
+#FORM.popup .save-row,
+#FORM.popup .field label,
+#FORM.popup .field br,
+#FORM.popup .show-toggle,
+#FORM.popup #KEY,
+#FORM.popup #ERROR { display: none !important; }
+#FORM.popup .field { margin: 0; }
+#FORM.popup #USER { all: revert; display: block; margin: .5em 0; }
+#FORM.popup .totp-box { all: revert; display: block; }
+#FORM.popup #CODE { all: revert; display: block; user-select: all; font: 250%/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .15em; }
+#FORM.popup #CODE::after { all: initial; font-size: 80%; content: ' ' attr(title); color: red; pointer-events: none; }
+#FORM.popup #CODE[title^="copied!"]::after { color: green; }
+#FORM.popup #CODE:empty::before { content: 'XXXXXX'; color: lightgray; }
+#FORM.popup #GENERATE { all: revert; }
+#FORM.popup #ADD { display: inline; float: right; }
 </style>
+</head>
+<body>
+<div class="container">
+  <h1>A simple TOTP generator</h1>
 
-<form id=FORM>
-  <label for=USER>User</label><br>
-  <input id=USER size=27 autocomplete=username>
-  <p>
-    <label for=KEY>Shared Key</label>
-    <label><input type=checkbox id=SHOW>show</label><br>
-    <input id=KEY size=27 autocomplete=current-password type=password pattern="(\b[a-z]+=\S*|[a-zA-Z2-7\s])+">
-    <output for=KEY id=ERROR></output>
-  </p>
-  <output for=KEY id=CODE></output>
-  <a id=ADD href target=_blank>add key</a>
-  <p><button type=button id=GENERATE>Generate TOTP (and copy it to clipboard)</button>
-  <p><button>Save the key (with the browser's password manager)</button>
-</form>
+  <form id=FORM>
+    <div class="field">
+      <label for=USER>Website Name <button type=button class="help-toggle" aria-expanded=false aria-controls=tip-user aria-label="Help for Website Name">?</button></label><br>
+      <div class="input-wrap">
+        <input id=USER size=27>
+        <span class="tooltip" id=tip-user role="tooltip">The <q>Website Name</q> field is not used for computing the TOTP; its only purpose is to act as a label for the password manager.</span>
+      </div>
+    </div>
 
-<p>The TOTP shared key should be in base32 format, e.g. <code>TK7P33KPE527ZTOX</code> (github) or <code>opid zgaw quda ip7q tj3z izo7 oemp t7dm</code> (google).
+    <div class="field">
+      <label for=KEY>Shared Key <button type=button class="help-toggle" aria-expanded=false aria-controls=tip-key aria-label="Help for Shared Key">?</button></label>
+      <label class="show-toggle"><input type=checkbox id=SHOW> show</label><br>
+      <div class="input-wrap">
+        <input id=KEY size=27 autocomplete=current-password type=password pattern="(\b[a-z]+=\S*|[a-zA-Z2-7\s])+">
+        <span class="tooltip" id=tip-key role="tooltip">The TOTP shared key should be in base32 format, e.g. <code>TK7P33KPE527ZTOX</code> (github) or <code>opid zgaw quda ip7q tj3z izo7 oemp t7dm</code> (google).</span>
+      </div>
+      <output for=KEY id=ERROR></output>
+    </div>
 
-<p>The <q>User</q> field is not used for computing the TOTP; its only purpose is to act as a label for the password manager.
+    <div class="totp-box">
+      <output for=KEY id=CODE></output>
+      <button type=button id=GENERATE>Generate TOTP (and copy it to clipboard)</button>
+    </div>
 
-<p>If the <q>Save..</q> button does not open the <q>Save login/password</q> dialog, look for a key-like icon in the address bar or password input box and click on it.
+    <a id=ADD href target=_blank>add key</a>
 
-<p>Saving keys will not work if you have disabled <q>Ask to save logins and passwords for websites</q> in <code>about:preferences#privacy</code> in firefox, or if you're accessing this page via <code>file://</code> in chrome.
+    <p class="save-row"><button>Save the key (with the browser's password manager)</button></p>
+  </form>
 
-<p>If the website is using other parameters than the default SHA-1 hash / 30 secs / 6 digits, put them in the <q>Shared Key</q> field (either before or after the key) as in <code>digits=8 hash=SHA-512 secs=40 base32key..</code>.
+  <div class="info">
+    <p>If the <q>Save..</q> button does not open the <q>Save login/password</q> dialog, look for a key-like icon in the address bar or password input box and click on it.</p>
 
+    <p>Saving keys will not work if you have disabled <q>Ask to save logins and passwords for websites</q> in <code>about:preferences#privacy</code> in firefox, or if you're accessing this page via <code>file://</code> in chrome.</p>
+
+    <p>If the website is using other parameters than the default SHA-1 hash / 30 secs / 6 digits, put them in the <q>Shared Key</q> field (either before or after the key) as in <code>digits=8 hash=SHA-512 secs=40 base32key..</code>.</p>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.help-toggle').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tip = document.getElementById(btn.getAttribute('aria-controls'));
+    const wrap = tip && tip.closest('.input-wrap');
+    if(!wrap) return;
+    const open = wrap.classList.toggle('tip-open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+});
+</script>
 <script src=form.js></script>
 <script src=totp.js></script>
+</body>
+</html>
